@@ -83,8 +83,9 @@ class ZurichInstruments:
 
         osc_freq = np.lcm(d1,d2) #Calculate the lowest common multiple of the demodulator harmonics.
         self.session.devices['dev32434'].demods[3].harmonic(osc_freq) #Set the demodulator frequency that references the oscillator to the lowest common multiple
-        self.session.devices['dev32434'].demods[1].harmonic(n1*osc_freq/d1)
-        self.session.devices['dev32434'].demods[2].harmonic(n2*osc_freq/d2)
+        self.session.devices['dev32434'].demods[1].harmonic(n1*osc_freq/d1) #Set the frequency of the first measurement demodulator
+        self.session.devices['dev32434'].demods[2].harmonic(n2*osc_freq/d2) #Set the frequency of hte second measurement demodulator
+        #Note: Because osc_freq is a lowest common multiple of d1 and d2, this means that n*osc_freq/d will always be an integer provided n and d are integers. 
     
     def get_GHOST_data(self):
         '''
