@@ -167,7 +167,7 @@ class StageWorker(PyQt5.QtCore.QObject):
 
     started = PyQt5.QtCore.pyqtSignal()
     finished = PyQt5.QtCore.pyqtSignal()
-    newpos = PyQt5.QtCore.pyqtSignal()
+    newpos = PyQt5.QtCore.pyqtSignal(int)
 
     def __init__(self, stage):
         '''

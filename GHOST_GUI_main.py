@@ -23,10 +23,11 @@ class GHOST_GUI():
         self.stageWorker.moveToThread(self.stageThread) # Put the worker on the thread
 
         # Connect the signals from the worker to the GUI functions
-        self.stageWorker.started.connect(self.stageWorker.run)
-        self.stageWorker.finished.connect(self.stageWorker.stop)
+        self.stageThread.started.connect(self.stageWorker.run)
+        self.stageWorker.finished.connect(self.stageThread.quit)
         self.stageWorker.finished.connect(self.stageWorker.deleteLater)
-
+        self.stageThread.finished.connect(self.stageThread.deleteLater)
+        self.stageWorker.newpos.connect(self.update_stage_position)
 
     def connect_sensor(self):
         '''
@@ -54,6 +55,25 @@ class GHOST_GUI():
 
     def move_stage(self, value):
         '''
-        Move the connected SmarAct stage to the input position. Value is taken in micrometers.
+        Move the connected SmarAct stage to the input position. Value is taken in pm and converted to μm.
         '''
         self.stage.setPosition(int(value*1e6))
+
+    def step_stage(self, value):
+        '''
+        Move the connected SmarAct stage by the input value. Input is in μm and converted to pm.
+        '''
+        self.stage.stepMove(int(value*1e6))
+
+    def update_stage_position(self,pos):
+        '''
+        Update the stage position in the GUI. This function is called by the stage worker thread.
+        '''
+        self.ui.stage_pos.setValue(pos*1e-6) #Display the position in μm.
+
+    def update_stage_velocity(self,value):
+        '''
+        Update the velocity of the connected SmarAct stage. Input is in μ/s and converted to pm/s. Then update the GUI.
+        '''
+        self.stage.setVelocity(int(value*1e6))
+        self.ui.stage_veldisp.setValue(value) #Display the velocity in μm/s.

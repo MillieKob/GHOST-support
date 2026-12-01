@@ -1,5 +1,7 @@
 from zhinst.toolkit import Session
 import numpy as np
+import PyQt5
+import time
 
 class ZurichInstruments:
     def __init__(self):
@@ -142,3 +144,42 @@ class ZurichInstruments:
         data = np.mean((result[self.device.demods[1].sample.x][0].value[0]))
         self.daq_module.clearhistory(1)
         return data
+
+class ZHIWorker(PyQt5.QtCore.QObject):
+    '''
+    Worker class for the Zurich Instruments lock-in amplifier. Use for continuous monitoring of demodulator frequencies, can also be enabled for continuous transission of demodulator outputs.
+    '''
+
+    started = PyQt5.QtCore.pyqtSignal()
+    finished = PyQt5.QtCore.pyqtSignal()
+    ref_freq = PyQt5.QtCore.pyqtsignal(float)
+    demod1_freq = PyQt5.QtCore.pyqtsignal(float)
+    demod2_freq = PyQt5.QtCore.pyqtsignal(float)
+    demod1_data = PyQt5.QtCore.pyqtsignal(float,float,float,float)
+    demod2_data = PyQt5.QtCore.pyqtsignal(float,float,float,float)
+
+    def __init__(self, lockin):
+        '''
+        Initialise the worker by connecting it to the lock-in class and setting the running flag to false. Emit a started signal.
+        '''
+        self.lockin = lockin
+        self.running_freq = False
+        self.running_data = False
+        self.started.emit()
+
+    def run_freq_monitor(self):
+        '''
+        Monitor the frequencies of the demodulators and emit signals. 
+        '''
+        self.running_freq = True
+        while self.running_freq:
+            self.ref_freq.emit(self.lockin.session.devices['dev32434'].demods[0].frequency())
+            self.demod1_freq.emit(self.lockin.session.devices['dev32434'].demods[1].frequency())
+            self.demod2_freq.emit(self.lockin.session.devices['dev32434'].demods[2].frequency())
+            time.sleep(1) # Adjust sleep time if needed
+
+    def run_data_monitor(self):
+        '''
+        Monitor the outputs of the measurement demodulators and emit signals.
+        '''
+        data = self.lockin.get_PP_data() #Get the simultaneous measurement data
