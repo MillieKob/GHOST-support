@@ -20,12 +20,13 @@ class ZurichInstruments:
         self.session.devices['dev32434'].extrefs[0].demodselect(0) #Select externalref1 as osc1
         self.session.devices['dev32434'].extrefs[0].enable(1)
         self.session.devices['dev32434'].demods[0].harmonic(1) #Do not divide the input frequency
-        
+
+        #Oscillator 2 acts as a reference for the measurement demodulators. It is divided by the lowest common multiple of the subharmonics of both of the demodulators. This is because a demodulator frequency can only be scaled by an integer multiple of the oscillator frequency.
         self.session.devices['dev32434'].demods[3].adcselect(2) #Select trigger 1 as the input of demod4
         self.session.devices['dev32434'].demods[3].oscselect(1) #Select the second oscillator for demod4
         self.session.devices['dev32434'].extrefs[1].demodselect(3) #Select extref2 as osc2
         self.session.devices['dev32434'].extrefs[1].enable(1)
-        self.session.devices['dev32434'].demods[3].harmonic(4) #Divide laser signal used as trigger input by 4
+        self.session.devices['dev32434'].demods[3].harmonic(12) #Divide laser signal used as trigger input by 12
         
         #Boxcars initial settings
         self.session.devices['dev32434'].boxcars[0].enable(1) #enable boxcars
@@ -37,14 +38,14 @@ class ZurichInstruments:
         #GHOST demodulator
         self.session.devices['dev32434'].demods[1].adcselect(4) #Select aux1 as the input to demod2
         self.session.devices['dev32434'].demods[1].oscselect(1) #Trigger with oscillator 2
-        self.session.devices['dev32434'].demods[1].harmonic(2) #Multiply the demod1 frequency by 2
+        self.session.devices['dev32434'].demods[1].harmonic(3) #Multiply the oscillator frequency by 3
         self.session.devices['dev32434'].demods[1].rate(40000)
         
         
         #DIFF demodulator
         self.session.devices['dev32434'].demods[2].adcselect(4) #Select aux1 as the input to demod3
         self.session.devices['dev32434'].demods[2].oscselect(1) #Trigger with oscillator 2
-        self.session.devices['dev32434'].demods[2].harmonic(1) #Do not multiply the demod1 frequency
+        self.session.devices['dev32434'].demods[2].harmonic(2) #multiply the oscillator frequency by 2
         self.session.devices['dev32434'].demods[2].rate(40000)
 
     def disconnect_lockin(self):
@@ -72,6 +73,18 @@ class ZurichInstruments:
         Set the phase of a specific demodulator. Requires the demodulator index and the desired phase in degrees.
         '''
         self.session.devices['dev32434'].demods[demod].phaseshift(phase)
+
+    def set_demodulator_harmonic(self,n1,d1,n2,d2):
+        '''
+        Set the frequency of a the measurement demodulators to n/d times the frequency of the reference signal. n and d are integers. Both demodulators are set simultaneously since a change in one requires a change in oscillator frequency.
+        '''
+        if n1 is not int or d1 is not int or n2 is not int or d2 is not int:
+            raise TypeError("n and d must be integers for both demodulators")
+
+        osc_freq = np.lcm(d1,d2) #Calculate the lowest common multiple of the demodulator harmonics.
+        self.session.devices['dev32434'].demods[3].harmonic(osc_freq) #Set the demodulator frequency that references the oscillator to the lowest common multiple
+        self.session.devices['dev32434'].demods[1].harmonic(n1*osc_freq/d1)
+        self.session.devices['dev32434'].demods[2].harmonic(n2*osc_freq/d2)
     
     def get_GHOST_data(self):
         '''
