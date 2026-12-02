@@ -4,7 +4,7 @@ import PyQt5
 
 from GUI import Ui_MainWindow
 from Smaract_stage import Stage, StageWorker
-from ZHI import ZurichInstruments
+from ZHI import ZurichInstruments, ZHIWorker
 
 class GHOST_GUI():
     def __init__(self):
@@ -28,6 +28,8 @@ class GHOST_GUI():
         self.stageWorker.finished.connect(self.stageWorker.deleteLater)
         self.stageThread.finished.connect(self.stageThread.deleteLater)
         self.stageWorker.newpos.connect(self.update_stage_position)
+
+        self.stageThread.start() # Start the thread
 
     def connect_sensor(self):
         '''
@@ -77,3 +79,30 @@ class GHOST_GUI():
         '''
         self.stage.setVelocity(int(value*1e6))
         self.ui.stage_veldisp.setValue(value) #Display the velocity in μm/s.
+
+    # ======================== LOCK-IN FUNCTIONS =========================
+
+    def start_lockin_worker(self):
+        '''
+        Start the Zurich Instruments lock-in worker and set up a thread to receive the demodulator updates continuously.
+        '''
+
+        self.lockinThread = PyQt5.QtCore.QThread() 
+        self.lockinWorker = ZHIWorker(self.lockin)
+        self.lockinWorker.moveToThread(self.lockinThread)
+
+        self.lockinThread.started.connect(self.lockinWorker.run_freq_monitor) # Monitor the demodulator frequencies by default
+        self.lockinWorker.finished.connect(self.lockinThread.quit)
+        self.lockinWorker.finished.connect(self.lockinWorker.deleteLater)
+        self.lockinThread.finished.connect(self.lockinThread.deleteLater)
+        self.lockinWorker.demod_freqs.connect(self.update_demod_frequencies)
+
+        self.lockinThread.start() # Start the lock-in thread.
+
+    def update_demod_frequencies(self, freqs):
+        '''
+        Update the demodulator frequencies in the GUI.
+        '''
+        self.ui.lockin_triggerfreq.setValue(freqs[0])
+        self.ui.lockin_demod1freq.setValue(freqs[1])
+        self.ui.lockin_demod2freq.setValue(freqs[2])

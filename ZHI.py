@@ -91,7 +91,7 @@ class ZurichInstruments:
     
     def get_GHOST_data(self):
         '''
-        Subscribe to the GHOST demodulator, retrieve the x,y, and phase values, calculate r from x and y, then unsubscribe. Returns an array containing (x,y,r,phase).
+        Subscribe to the first demodulator, retrieve the x,y, and phase values, calculate r from x and y, then unsubscribe. Returns an array containing (x,y,r,phase).
         '''
         self.device.demods[1].sample.subscribe()
         data = self.session.poll(0.05) #Sets the duration over which data is collected.
@@ -104,7 +104,7 @@ class ZurichInstruments:
     
     def get_PP_data(self): 
         '''
-        Subscribe to both the GHOST and differential demodulators, retrieve the x,y, and phase values for both, calculate r from x and y for both, then unsubscribe. Returns an array containing (x1,y1,r1,phase1,x2,y2,r2,phase2).
+        Subscribe to both the measurement demodulators, retrieve the x,y, and phase values for both, calculate r from x and y for both, then unsubscribe. Returns an array containing (x1,y1,r1,phase1,x2,y2,r2,phase2).
         '''
         self.device.demods[1].sample.subscribe()
         self.device.demods[2].sample.subscribe()
@@ -152,9 +152,7 @@ class ZHIWorker(PyQt5.QtCore.QObject):
 
     started = PyQt5.QtCore.pyqtSignal()
     finished = PyQt5.QtCore.pyqtSignal()
-    ref_freq = PyQt5.QtCore.pyqtsignal(float)
-    demod1_freq = PyQt5.QtCore.pyqtsignal(float)
-    demod2_freq = PyQt5.QtCore.pyqtsignal(float)
+    demod_freqs = PyQt5.QtCore.pyqtsignal(float,float,float)
     demod1_data = PyQt5.QtCore.pyqtsignal(float,float,float,float)
     demod2_data = PyQt5.QtCore.pyqtsignal(float,float,float,float)
 
@@ -173,13 +171,28 @@ class ZHIWorker(PyQt5.QtCore.QObject):
         '''
         self.running_freq = True
         while self.running_freq:
-            self.ref_freq.emit(self.lockin.session.devices['dev32434'].demods[0].frequency())
-            self.demod1_freq.emit(self.lockin.session.devices['dev32434'].demods[1].frequency())
-            self.demod2_freq.emit(self.lockin.session.devices['dev32434'].demods[2].frequency())
+            freqs = [0,0,0] # Set up the array to hold the demodulator frequencies
+            freqs[0] = self.lockin.session.devices['dev32434'].demods[0].frequency()
+            freqs[1] = self.lockin.session.devices['dev32434'].demods[1].frequency()
+            freqs[2] = self.lockin.session.devices['dev32434'].demods[2].frequency()
+            self.demod_freqs.emit(freqs)
             time.sleep(1) # Adjust sleep time if needed
 
     def run_data_monitor(self):
         '''
         Monitor the outputs of the measurement demodulators and emit signals.
         '''
-        data = self.lockin.get_PP_data() #Get the simultaneous measurement data
+        self.running_data = True
+        while self.running_data:
+            data = self.lockin.get_PP_data() #Get the simultaneous measurement data
+            self.demod1_data.emit(data[0],data[1],data[2],data[3]) #Emit the demodulator 1 data
+            self.demod2_data.emit(data[4],data[5],data[6],data[7]) #Emit the demodulator 2 data
+            time.sleep(0.2) # Adjust sleep time if needed
+
+    def stop(self):
+        '''
+        Stop both frequency and data monitoring and emit a finished signal.
+        '''
+        self.running_freq = False
+        self.running_data = False
+        self.finished.emit()
