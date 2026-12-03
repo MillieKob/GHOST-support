@@ -1,6 +1,7 @@
 import numpy as np
 
 import PyQt5
+import pyqtgraph as pg
 
 from GUI import Ui_MainWindow
 from Smaract_stage import Stage, StageWorker
@@ -11,6 +12,30 @@ class GHOST_GUI():
         self.ui = Ui_MainWindow()
         self.stage = Stage()
         self.lockin = ZurichInstruments()
+
+        #Connect the GUI buttons to the functions
+        self.ui.zhi_updateboxcars.clicked.connect(self.update_boxcars)
+
+        # Set up the display widgets
+        pen = PyQt5.QtGui.QColor(1,113,113) # Set the colour of the plot
+
+        demod1_widget = self.ui.demod1plot # Variable to hold the first demodulator plot widget
+        demod1_item = demod1_widget.PyQt5.QtWidgets.getPlotItem()
+        demod1_item.setLabel('left', 'Voltage')
+        demod1_item.setLabel('bottom', 'Time')
+        demod1_widget.setBackground(249,249,249) # Set the background colour to an off-white.
+
+        self.demod1_curve = pg.PlotCurveItem(pen=pen) #A variable that stores the first demodulator data.
+        demod1_item.addItem(self.demod1_curve)
+
+        demod2_widget = self.ui.demod2plot # Variable to hold the second demodulator plot widget
+        demod2_item = demod2_widget.PyQt5.QtWidgets.getPlotItem()
+        demod2_item.setLabel('left', 'Voltage')
+        demod2_item.setLabel('bottom', 'Time')
+        demod2_widget.setBackground(249,249,249) # Set the background colour to an off-white.
+
+        self.demod2_curve = pg.PlotCurveItem(pen=pen) #A variable that stores the second demodulator data.
+        demod2_item.addItem(self.demod2_curve)
 
 # ========================== STAGE FUNCTIONS ==========================
 
@@ -91,11 +116,15 @@ class GHOST_GUI():
         self.lockinWorker = ZHIWorker(self.lockin)
         self.lockinWorker.moveToThread(self.lockinThread)
 
-        self.lockinThread.started.connect(self.lockinWorker.run_freq_monitor) # Monitor the demodulator frequencies by default
+        #Ensure the worker starts and when finished the thread is stopped and deleted.
+        self.lockinThread.started.connect(self.lockinWorker.run)
         self.lockinWorker.finished.connect(self.lockinThread.quit)
         self.lockinWorker.finished.connect(self.lockinWorker.deleteLater)
         self.lockinThread.finished.connect(self.lockinThread.deleteLater)
-        self.lockinWorker.demod_freqs.connect(self.update_demod_frequencies)
+
+        # Connect the signals from the worker to the GUI class functions
+        self.lockinWorker.demod_freqs.connect(self.update_demod_frequencies) #Update the frequencies whenever the signal is emmited
+        self.lockinWorker.demod_data.connect(self.update_demod_data) #Update the demodulator data whenever the signal is emmited
 
         self.lockinThread.start() # Start the lock-in thread.
 
@@ -103,6 +132,45 @@ class GHOST_GUI():
         '''
         Update the demodulator frequencies in the GUI.
         '''
-        self.ui.lockin_triggerfreq.setValue(freqs[0])
-        self.ui.lockin_demod1freq.setValue(freqs[1])
-        self.ui.lockin_demod2freq.setValue(freqs[2])
+        self.ui.lockin_triggerfreq.setValue(freqs[0]) # Demodulator which triggers the boxcars
+        self.ui.lockin_demod1freq.setValue(freqs[1]) # The first measurement demodulator
+        self.ui.lockin_demod2freq.setValue(freqs[2]) # The second measurement demodulator
+
+    def update_boxcars(self);
+        '''
+        Grab the input values from the GUI and then set the boxcar integrator.
+        '''
+        self.set_boxcars(self.ui.zhi_boxcarsstart.value(), self.ui.zhi_boxcarssize.value())
+
+    def set_boxcars(self, start, width):
+        '''
+        Set the boxcar integrator parameters. Start is in degrees and width is in microseconds.
+        '''
+        self.lockin.set_boxcar_start(start)
+        self.lockin.set_boxcar_width(width*1e-6) #Convert to seconds
+
+    def update_demod_data(self, demod_data):
+        '''
+        Update the demodulator data in the GUI. In case of continuous acquisition, this function is called by the lock-in worker.
+        '''
+        if self.ui.zhi_demod1mode.currentText() == "X":
+            self.demod1_curve[0] = demod_data[0]
+        elif self.ui.zhi_demod1mode.currentText() == "Y":
+            self.demod1_curve[0] = demod_data[1]
+        elif self.ui.zhi_demod1mode.currentText() == "R":
+            self.demod1_curve[0] = demod_data[2]
+        elif self.ui.zhi_demod1mode.currentText() == "θ":
+            self.demod1_curve[0] = demod_data[3]
+        else:
+            raise ValueError("Invalid demodulator 1 mode selected.")
+
+        if self.ui.zhi_demod2mode.currentText() == "X":
+            self.demod2_curve[0] = demod_data[4]
+        elif self.ui.zhi_demod2mode.currentText() == "Y":
+            self.demod2_curve[0] = demod_data[5]
+        elif self.ui.zhi_demod2mode.currentText() == "R":
+            self.demod2_curve[0] = demod_data[6]
+        elif self.ui.zhi_demod2mode.currentText() == "θ":
+            self.demod2_curve[0] = demod_data[7]    
+        else:
+            raise ValueError("Invalid demodulator 2 mode selected.")

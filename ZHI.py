@@ -120,30 +120,6 @@ class ZurichInstruments:
         self.device.demods[1].sample.unsubscribe()
         self.device.demods[2].sample.unsubscribe()
         return (x1,y1,r1,phase1,x2,y2,r2,phase2)
-    
-    def DAQ_setup(self):
-        '''
-        Set up the Data Acquisition Module. Still WIP
-        '''
-        self.daq_module = self.session.modules.daq
-        self.daq_module.device('dev32434')
-        self.daq_module.type(0)
-        self.daq_module.grid.cols(256)
-        self.daq_module.holdoff.time(0.001)
-        self.daq_module.subscribe(self.device.demods[1].sample.x)
-        self.daq_module.triggernode('/dev32434/demods/1/sample.TrigIn1')
-        
-    def DAQ_run(self):
-        '''
-        Run the Data Acquisition Module. Still WIP
-        '''
-        self.daq_module.execute()
-        while not self.daq_module.raw_module.finished():
-            pass
-        result = self.daq_module.read(raw=False, clk_rate=self.device.clockbase())
-        data = np.mean((result[self.device.demods[1].sample.x][0].value[0]))
-        self.daq_module.clearhistory(1)
-        return data
 
 class ZHIWorker(PyQt5.QtCore.QObject):
     '''
@@ -165,9 +141,9 @@ class ZHIWorker(PyQt5.QtCore.QObject):
         self.running_data = False
         self.started.emit()
 
-    def run_freq_monitor(self):
+    def run(self):
         '''
-        Monitor the frequencies of the demodulators and emit signals. 
+        Monitor the frequencies of the demodulators and emit signals by default. If data monitor is enabled then also stream the data and decrease the sleep time.
         '''
         self.running_freq = True
         while self.running_freq:
@@ -176,18 +152,25 @@ class ZHIWorker(PyQt5.QtCore.QObject):
             freqs[1] = self.lockin.session.devices['dev32434'].demods[1].frequency()
             freqs[2] = self.lockin.session.devices['dev32434'].demods[2].frequency()
             self.demod_freqs.emit(freqs)
-            time.sleep(1) # Adjust sleep time if needed
+            if self.running_data:
+                data = self.lockin.get_PP_data() #Get the simultaneous measurement data
+                self.demod1_data.emit(data[0],data[1],data[2],data[3]) #Emit the demodulator 1 data
+                self.demod2_data.emit(data[4],data[5],data[6],data[7]) #Emit the demodulator 2 data
+                time.sleep(0.2) # Time if data stream on
+            else:
+                time.sleep(1) # Adjust sleep time if needed
 
     def run_data_monitor(self):
         '''
-        Monitor the outputs of the measurement demodulators and emit signals.
+        Start the data monitoring.
         '''
         self.running_data = True
-        while self.running_data:
-            data = self.lockin.get_PP_data() #Get the simultaneous measurement data
-            self.demod1_data.emit(data[0],data[1],data[2],data[3]) #Emit the demodulator 1 data
-            self.demod2_data.emit(data[4],data[5],data[6],data[7]) #Emit the demodulator 2 data
-            time.sleep(0.2) # Adjust sleep time if needed
+
+    def stop_data_monitor(self):
+        '''
+        Stop the data monitor only.
+        '''
+        self.running_data = False
 
     def stop(self):
         '''
