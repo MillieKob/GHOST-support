@@ -82,7 +82,9 @@ class ZurichInstruments:
         '''
         if n1 is not int or d1 is not int or n2 is not int or d2 is not int:
             raise TypeError("n and d must be integers for both demodulators")
-
+        if n1<1 or d1<1 or n2<1 or d2<1:    
+            raise ValueError("n and d must be positive integers for both demodulators")
+        
         osc_freq = np.lcm(d1,d2) #Calculate the lowest common multiple of the demodulator harmonics.
         self.session.devices['dev32434'].demods[3].harmonic(osc_freq) #Set the demodulator frequency that references the oscillator to the lowest common multiple
         self.session.devices['dev32434'].demods[1].harmonic(n1*osc_freq/d1) #Set the frequency of the first measurement demodulator
@@ -129,8 +131,7 @@ class ZHIWorker(PyQt5.QtCore.QObject):
     started = PyQt5.QtCore.pyqtSignal()
     finished = PyQt5.QtCore.pyqtSignal()
     demod_freqs = PyQt5.QtCore.pyqtsignal(float,float,float)
-    demod1_data = PyQt5.QtCore.pyqtsignal(float,float,float,float)
-    demod2_data = PyQt5.QtCore.pyqtsignal(float,float,float,float)
+    demod_data = PyQt5.QtCore.pyqtsignal(float,float,float,float,float,float,float,float)
 
     def __init__(self, lockin):
         '''
@@ -154,8 +155,7 @@ class ZHIWorker(PyQt5.QtCore.QObject):
             self.demod_freqs.emit(freqs)
             if self.running_data:
                 data = self.lockin.get_PP_data() #Get the simultaneous measurement data
-                self.demod1_data.emit(data[0],data[1],data[2],data[3]) #Emit the demodulator 1 data
-                self.demod2_data.emit(data[4],data[5],data[6],data[7]) #Emit the demodulator 2 data
+                self.demod_data.emit(data[0],data[1],data[2],data[3],data[4],data[5],data[6],data[7]) #Emit the demodulator data, first 4 variables are demodulator 1, last 4 are for demodulator 2.
                 time.sleep(0.2) # Time if data stream on
             else:
                 time.sleep(1) # Adjust sleep time if needed

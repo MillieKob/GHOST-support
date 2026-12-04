@@ -15,6 +15,8 @@ class GHOST_GUI():
 
         #Connect the GUI buttons to the functions
         self.ui.zhi_updateboxcars.clicked.connect(self.update_boxcars)
+        self.ui.zhi_startcontacq.clicked.connect(self.start_lockin_continuous_acquisition)
+        self.ui.zhi_stopcontacq.clicked.connect(self.stop_lockin_continuous_acquisition)
 
         # Set up the display widgets
         pen = PyQt5.QtGui.QColor(1,113,113) # Set the colour of the plot
@@ -124,7 +126,7 @@ class GHOST_GUI():
 
         # Connect the signals from the worker to the GUI class functions
         self.lockinWorker.demod_freqs.connect(self.update_demod_frequencies) #Update the frequencies whenever the signal is emmited
-        self.lockinWorker.demod_data.connect(self.update_demod_data) #Update the demodulator data whenever the signal is emmited
+        self.lockinWorker.demod_data.connect(self.update_continuous_demod_data) #Update the demodulator data whenever the signal is emmited
 
         self.lockinThread.start() # Start the lock-in thread.
 
@@ -140,37 +142,53 @@ class GHOST_GUI():
         '''
         Grab the input values from the GUI and then set the boxcar integrator.
         '''
-        self.set_boxcars(self.ui.zhi_boxcarsstart.value(), self.ui.zhi_boxcarssize.value())
-
-    def set_boxcars(self, start, width):
-        '''
-        Set the boxcar integrator parameters. Start is in degrees and width is in microseconds.
-        '''
+        start = self.ui.zhi_boxcarsstart.value()
+        width = self.ui.zhi_boxcarssize.value()
         self.lockin.set_boxcar_start(start)
         self.lockin.set_boxcar_width(width*1e-6) #Convert to seconds
 
-    def update_demod_data(self, demod_data):
+    def start_lockin_continuous_acquisition(self):
+        '''
+        Start the continuous acquisition of demodulator data. This function is called by the start button in the GUI.
+        '''
+        self.lockinWorker.start_data_monitor()
+        self.demod1_curve.setData(np.linspace(0,1,500),np.zeros(500)) # Reset demodulator 1 plot. Time axis is normalised and up to 500 data points will be stored
+        self.demod2_curve.setData(np.linspace(0,1,500),np.zeros(500)) # Reset demodulator 2 plot. Time axis is normalised and up to 500 data points will be stored
+
+    def stop_lockin_continuous_acquisition(self):
+        '''
+        Stop the continuous acquisition of demodulator data. This function is called by the stop button in the GUI.
+        '''
+        self.lockinWorker.stop_data_monitor()
+
+    def update_continuous_demod_data(self, demod_data):
         '''
         Update the demodulator data in the GUI. In case of continuous acquisition, this function is called by the lock-in worker.
         '''
+        self.demod1_curve.setData(np.linspace(0,1,500),np.roll(self.demod1_curve.getData()[1],1)) # Shift the data to the right by 1
+        self.demod2_curve.setData(np.linspace(0,1,500),np.roll(self.demod2_curve.getData()[1],1)) # Shift the data to the right by 1
+
         if self.ui.zhi_demod1mode.currentText() == "X":
-            self.demod1_curve[0] = demod_data[0]
+            demod1data = demod_data[0]
         elif self.ui.zhi_demod1mode.currentText() == "Y":
-            self.demod1_curve[0] = demod_data[1]
+            demod1data = demod_data[1]
         elif self.ui.zhi_demod1mode.currentText() == "R":
-            self.demod1_curve[0] = demod_data[2]
+            demod1data = demod_data[2]
         elif self.ui.zhi_demod1mode.currentText() == "θ":
-            self.demod1_curve[0] = demod_data[3]
+            demod1data = demod_data[3]
         else:
             raise ValueError("Invalid demodulator 1 mode selected.")
 
         if self.ui.zhi_demod2mode.currentText() == "X":
-            self.demod2_curve[0] = demod_data[4]
+            demod2data = demod_data[4]
         elif self.ui.zhi_demod2mode.currentText() == "Y":
-            self.demod2_curve[0] = demod_data[5]
+            demod2data = demod_data[5]
         elif self.ui.zhi_demod2mode.currentText() == "R":
-            self.demod2_curve[0] = demod_data[6]
+            demod2data = demod_data[6]
         elif self.ui.zhi_demod2mode.currentText() == "θ":
-            self.demod2_curve[0] = demod_data[7]    
+            demod2data = demod_data[7]    
         else:
             raise ValueError("Invalid demodulator 2 mode selected.")
+
+        self.demod1_curve.setData(np.linspace(0,1,500),np.append(self.demod1_curve.getData()[1][1:],demod1data)) # Add the new data point as the first array element
+        self.demod2_curve.setData(np.linspace(0,1,500),np.append(self.demod2_curve.getData()[1][1:],demod2data)) # Add the new data point as the first array element        
