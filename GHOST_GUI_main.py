@@ -6,12 +6,14 @@ import pyqtgraph as pg
 from GUI import Ui_MainWindow
 from Smaract_stage import Stage, StageWorker
 from ZHI import ZurichInstruments, ZHIWorker
+from GHOST_worker import DualDemodulatorGHOST
 
 class GHOST_GUI():
     def __init__(self):
         self.ui = Ui_MainWindow()
         self.stage = Stage()
         self.lockin = ZurichInstruments()
+        self.dual_demod_GHOST = DualDemodulatorGHOST
 
         #Connect the GUI buttons to the functions
         self.ui.zhi_updateboxcars.clicked.connect(self.update_boxcars)
@@ -191,4 +193,15 @@ class GHOST_GUI():
             raise ValueError("Invalid demodulator 2 mode selected.")
 
         self.demod1_curve.setData(np.linspace(0,1,500),np.append(self.demod1_curve.getData()[1][1:],demod1data)) # Add the new data point as the first array element
-        self.demod2_curve.setData(np.linspace(0,1,500),np.append(self.demod2_curve.getData()[1][1:],demod2data)) # Add the new data point as the first array element        
+        self.demod2_curve.setData(np.linspace(0,1,500),np.append(self.demod2_curve.getData()[1][1:],demod2data)) # Add the new data point as the first array element 
+
+    # ======================== GHOST FUNCTIONS ========================
+
+    def start_dual_demod_GHOST(self):
+        '''
+        Begin the acquisition of a GHOST trace using two demodulators simultaneously. 
+        '''
+        self.stop_lockin_continuous_acquisition() #Stop the continuous acquisiton
+        self.demod1_curve.setData(np.linspace(0,1,500),np.zeros(500)) # Reset demodulator 1 plot. Time axis is normalised and up to 500 data points will be stored
+        self.demod2_curve.setData(np.linspace(0,1,500),np.zeros(500)) # Reset demodulator 2 plot. Time axis is normalised and up to 500 data points will be stored
+        

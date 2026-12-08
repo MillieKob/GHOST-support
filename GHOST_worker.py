@@ -59,4 +59,15 @@ class DualDemodulatorGHOST():
                 self.step.emit(current_step)
                 self.progress.emit(progress)
                 current_step+=1
+
+            print("GHOST acquisition complete")
+            self.running = False #Stop the acquisition
+
+        self.finished.emit()
+
+    def stop(self):
+        '''
+        Stop the acquisition by setting the running flag to false.
+        '''
+        self.running = False
                 
