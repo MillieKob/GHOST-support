@@ -204,4 +204,27 @@ class GHOST_GUI():
         self.stop_lockin_continuous_acquisition() #Stop the continuous acquisiton
         self.demod1_curve.setData(np.linspace(0,1,500),np.zeros(500)) # Reset demodulator 1 plot. Time axis is normalised and up to 500 data points will be stored
         self.demod2_curve.setData(np.linspace(0,1,500),np.zeros(500)) # Reset demodulator 2 plot. Time axis is normalised and up to 500 data points will be stored
-        
+
+        #Grab the inputs from the GUI
+        step_size = self.ui.zhi_dualdemodGHOSTstepsize.currentText()
+        step_num = self.ui.zhi_dualdemodGHOSTstepnp.currentText()
+        demod_mode = self.ui.zhi_dualdemodGHOSTmode.currentValue()
+        averages = self.ui.zhi_dualdemodGHOSTavg.currentText()
+
+        self.ghostThread = PyQt5.QtCore.QThead()
+        self.ghostWorker = DualDemodulatorGHOST(step_size,step_num,demod_mode,averages)
+        self.ghostWorker.moveToThread(self.ghostThread)
+
+        self.ghostThread.started.connect(self.ghostWorker.run)
+        self.ghostWorker.finished.connect(self.ghostThread.quit)
+        self.ghostWorker.finished.connect(self.ghostWorker.deleteLater)
+        self.ghostThread.finished.connect(self.ghostThread.deleteLater)
+
+        self.ghostWorker.step.connect(self.update_dual_demod_GHOST) # Update the display
+
+        self.ghostThread.start()
+
+    def update_dual_demod_GHOST(self):
+        '''
+        Update the display for the dual demodulation measurement, called by the signal from the GHOST worker
+        '''
